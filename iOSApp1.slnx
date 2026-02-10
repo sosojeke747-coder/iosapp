@@ -1,0 +1,28 @@
+<Solution>
+  <Content Page xmlns="http://schemas.microsoft.com/dotnet/maui"
+  x:Class="IOSApp1.MainPage">
+
+  <VerticalStackLayout Spacing="25" Padding="30,0">
+  
+  <Label Text="Welcome to KwaMama Wakho"
+  FontSize="32"
+  HorizontalOptions="Center" />
+
+  <Entry x:Name="nameEntry"
+  Placeholder="Enter your name, if you want to" />
+    
+    
+    
+    <Button Text="Only click if you want to"
+    Clicked="OnButtonClicked" />
+
+    <Label x:Name="greetingLabel"  
+    FontSize="20"
+    TextColor="Blue"
+    
+    </verticalStackLayout>
+    </ContentPage>
+
+
+    </Project>
+</Solution>

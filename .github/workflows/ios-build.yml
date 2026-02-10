@@ -1,0 +1,79 @@
+name: iOS Build and Deploy
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master, develop ]
+
+jobs:
+  build:
+    name: Build iOS App
+    runs-on: macos-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '10.0.x'
+
+    - name: Restore dependencies
+      run: dotnet restore iOSApp1/iOSApp1.csproj
+
+    - name: Build iOS app
+      run: dotnet build iOSApp1/iOSApp1.csproj -f net10.0-ios -c Release
+
+    - name: Archive build artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: ios-build
+        path: iOSApp1/bin/Release/net10.0-ios/
+
+    - name: Build for iOS Simulator
+      run: dotnet build iOSApp1/iOSApp1.csproj -f net10.0-ios -c Release
+
+  deploy:
+    name: Deploy to TestFlight
+    runs-on: macos-latest
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '10.0.x'
+
+    - name: Decode signing certificate
+      env:
+        CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+        CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+      run: |
+        echo $CERTIFICATE_BASE64 | base64 -D -o certificate.p12
+        security import certificate.p12 -P $CERTIFICATE_PASSWORD -A -t cert -f pkcs12
+
+    - name: Add provisioning profile
+      env:
+        PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+      run: |
+        echo $PROVISIONING_PROFILE_BASE64 | base64 -D -o profile.mobileprovision
+        mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+        cp profile.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/
+
+    - name: Build and Archive
+      run: |
+        dotnet build iOSApp1/iOSApp1.csproj -f net10.0-ios -c Release
+        
+    - name: Upload to TestFlight
+      uses: apple-actions/upload-testflight-build@v1
+      with:
+        app-path: 'iOSApp1/bin/Release/net10.0-ios/'
+        issuer-id: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        api-key-id: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+        api-private-key: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
